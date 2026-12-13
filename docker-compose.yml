@@ -1,0 +1,24 @@
+services:
+  mysql:
+    image: mysql:8
+    environment:
+      MYSQL_ROOT_PASSWORD: root_pass
+      MYSQL_DATABASE: sales_inventory
+      MYSQL_USER: sims
+      MYSQL_PASSWORD: sims_pass
+    ports: ["3306:3306"]
+    volumes: ["./backend/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro", "mysql_data:/var/lib/mysql"]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: mysql+pymysql://sims:sims_pass@mysql:3306/sales_inventory
+      EMAIL_PROVIDER: preview
+    ports: ["8000:8000"]
+    depends_on:
+      mysql: { condition: service_healthy }
+volumes: { mysql_data: {} }

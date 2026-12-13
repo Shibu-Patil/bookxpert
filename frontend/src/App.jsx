@@ -1,0 +1,59 @@
+import React, { useEffect, useState } from 'react'
+import { Navigate, NavLink, Route, Routes } from 'react-router-dom'
+import { clearSession, getToken, getUser, isManager, refreshSession } from './api/client.js'
+import { btnGhost, btnSm } from './ui.js'
+import Login from './pages/Login.jsx'
+import Dashboard from './pages/Dashboard.jsx'
+import Products from './pages/Products.jsx'
+import Customers from './pages/Customers.jsx'
+import Orders from './pages/Orders.jsx'
+import Approvals from './pages/Approvals.jsx'
+import EmailLogs from './pages/EmailLogs.jsx'
+
+export default function App() {
+  const [, force] = useState(0)
+  const [booted, setBooted] = useState(false)
+  useEffect(() => {
+    const f = () => force(x => x + 1); window.addEventListener('storage', f)
+    // Page reload: access token (memory) is gone — restore it via the refresh cookie.
+    if (!getToken()) refreshSession().finally(() => setBooted(true)); else setBooted(true)
+    return () => window.removeEventListener('storage', f)
+  }, [])
+  if (!booted) return <p className="p-10 text-slate-500">Loading…</p>
+  if (!getToken()) return <Routes><Route path="*" element={<Login />} /></Routes>
+  const user = getUser() || {}
+  const links = [
+    ['/', '📊 Dashboard'], ['/products', '📦 Products'], ['/customers', '👥 Customers'],
+    ['/orders', '🧾 Sales Orders'], ...(isManager() ? [['/approvals', '✅ Approvals']] : []),
+    ['/email-logs', '✉️ Email Logs'],
+  ]
+  const navCls = ({ isActive }) =>
+    `flex items-center gap-2.5 whitespace-nowrap rounded-[10px] px-3 py-2.5 text-sm font-medium transition ${isActive ? 'bg-brand text-white' : 'text-[#c3d2ea] hover:bg-[#16294a] hover:text-white'}`
+  return (
+    <div className="flex min-h-screen flex-col md:flex-row">
+      <aside className="no-scrollbar sticky top-0 z-50 flex w-full items-center gap-1 overflow-x-auto bg-sidebar p-3 text-[#dbe4f5] md:sticky md:h-screen md:w-64 md:flex-col md:items-stretch md:overflow-visible md:p-4">
+        <div className="mr-2 whitespace-nowrap text-[15px] font-extrabold leading-tight text-white md:mb-5 md:mr-0 md:text-lg">
+          BookExpert<small className="mt-1 hidden text-xs font-medium text-[#93a7c9] md:block">Sales &amp; Inventory</small>
+        </div>
+        {links.map(([to, label]) => (
+          <NavLink key={to} to={to} end={to === '/'} className={navCls}><span>{label}</span></NavLink>
+        ))}
+        <div className="ml-auto flex items-center gap-2 whitespace-nowrap p-1 text-xs text-[#93a7c9] md:ml-0 md:mt-auto md:flex-col md:items-start">
+          <div className="hidden sm:block md:block">{user.name} · {user.role}</div>
+          <button className={`${btnGhost} ${btnSm}`} onClick={() => { clearSession(); location.href = '/login' }}>Logout</button>
+        </div>
+      </aside>
+      <main className="mx-auto w-full max-w-7xl flex-1 p-4 pb-8 md:p-7">
+        <Routes>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/products" element={<Products />} />
+          <Route path="/customers" element={<Customers />} />
+          <Route path="/orders" element={<Orders />} />
+          <Route path="/approvals" element={isManager() ? <Approvals /> : <Navigate to="/orders" />} />
+          <Route path="/email-logs" element={<EmailLogs />} />
+          <Route path="*" element={<Navigate to="/" />} />
+        </Routes>
+      </main>
+    </div>
+  )
+}

@@ -1,0 +1,39 @@
+# Render Blueprint — apply from render.com: New > Blueprint, select this repo.
+# Database stays on TiDB Cloud (already online); email stays on Gmail Apps Script webhook.
+services:
+  - type: web
+    name: sims-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: EMAIL_PROVIDER
+        value: webhook
+      - key: DATABASE_URL          # sync:false = set it in the Render dashboard (TiDB URL from backend/.env)
+        sync: false
+      - key: SECRET_KEY            # sync:false = set a long random value in the dashboard
+        sync: false
+      - key: MAIL_WEBHOOK_URL      # your Apps Script /exec URL
+        sync: false
+      - key: MAIL_WEBHOOK_SECRET   # same secret as in gmail-webhook.gs
+        sync: false
+      - key: CORS_ORIGINS          # set AFTER first deploy to your frontend URL, e.g. https://sims-frontend.onrender.com
+        sync: false
+      - key: APP_BASE_URL          # same frontend URL as above
+        sync: false
+
+  - type: web
+    name: sims-frontend
+    runtime: static
+    buildCommand: cd frontend && npm install && npm run build
+    staticPublishPath: ./frontend/dist
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL          # https://sims-backend.onrender.com/api/v1  (use YOUR backend URL)
+        sync: false

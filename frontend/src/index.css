@@ -1,0 +1,13 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body { @apply bg-[#f4f6fb] text-ink antialiased; }
+}
+
+/* Hide scrollbar on the horizontally scrolling mobile nav (utilities layer keeps it explicit) */
+@layer utilities {
+  .no-scrollbar { scrollbar-width: none; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+}
