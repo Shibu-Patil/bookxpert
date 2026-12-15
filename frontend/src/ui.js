@@ -27,3 +27,7 @@ export const statusCls = {
   PENDING: 'bg-amber-100 text-amber-800',
 }
 export const stockCls = (low) => (low ? 'bg-red-100 text-red-800' : 'bg-green-100 text-green-800')
+
+// Toast popups: App renders <Toasts/> which listens for these events (works from any page/handler).
+export const toastOk = (msg) => window.dispatchEvent(new CustomEvent('sims-toast', { detail: { type: 'ok', msg } }))
+export const toastErr = (msg) => window.dispatchEvent(new CustomEvent('sims-toast', { detail: { type: 'err', msg: typeof msg === 'string' ? msg : (msg?.message || 'Something went wrong') } }))

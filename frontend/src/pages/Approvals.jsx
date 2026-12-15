@@ -1,15 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { api, fmt } from '../api/client.js'
 import { alertErr, alertOk, btn, btnDanger, btnSm, card, muted, td, tdR, th, thR } from '../ui.js'
+import { toastOk, toastErr } from '../ui.js'
 
 export default function Approvals() {
   const [rows, setRows] = useState([]); const [err, setErr] = useState(''); const [ok, setOk] = useState('')
-  const load = useCallback(() => api('/orders?status_filter=pending_approval').then(setRows).catch(e => setErr(e.message)), [])
+  const load = useCallback(() => api('/orders?status_filter=pending_approval').then(setRows).catch(e => { setErr(e.message); toastErr(e.message) }), [])
   useEffect(() => { load() }, [load])
   const act = async (id, kind) => { setErr(''); setOk('')
     try { const reason = kind === 'reject' ? (prompt('Rejection reason (sent to the creator by email):') || '') : undefined
       const o = await api(`/orders/${id}/${kind}`, { method: 'POST', body: kind === 'reject' ? { reason } : {} })
-      setOk(`${o.order_no}: ${o.status}. The creator was notified by email.`); load() } catch (e) { setErr(e.message) } }
+      setOk(`${o.order_no}: ${o.status}. The creator was notified by email.`); toastOk(`${o.order_no}: ${o.status}. The creator was notified by email.`); load() } catch (e) { setErr(e.message); toastErr(e.message) } }
   return <>
     <h1 className="text-[22px] font-extrabold md:text-[26px]">Manager Approvals</h1>
     <p className="mb-6 mt-1 text-sm text-slate-500">Orders above the approval threshold. Approving re-checks stock and deducts inventory.</p>

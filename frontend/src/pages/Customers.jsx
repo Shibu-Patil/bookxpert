@@ -1,15 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { api } from '../api/client.js'
 import { alertErr, alertOk, btn, btnGhost, btnSm, card, input, label, muted, td, th } from '../ui.js'
+import { toastOk, toastErr } from '../ui.js'
 
 export default function Customers() {
   const [rows, setRows] = useState([]); const [form, setForm] = useState({ name: '', email: '', phone: '', address: '' })
   const [editing, setEditing] = useState(null); const [err, setErr] = useState(''); const [ok, setOk] = useState('')
-  const load = useCallback(() => api('/customers').then(setRows).catch(e => setErr(e.message)), [])
+  const load = useCallback(() => api('/customers').then(setRows).catch(e => { setErr(e.message); toastErr(e.message) }), [])
   useEffect(() => { load() }, [load])
   const save = async (e) => { e.preventDefault(); setErr(''); setOk('')
     try { await api(editing ? `/customers/${editing}` : '/customers', { method: editing ? 'PUT' : 'POST', body: { ...form, email: form.email || null, phone: form.phone || null, address: form.address || null } })
-      setOk('Customer saved.'); setForm({ name: '', email: '', phone: '', address: '' }); setEditing(null); load() } catch (e) { setErr(e.message) } }
+      setOk('Customer saved.'); toastOk('Customer saved.'); setForm({ name: '', email: '', phone: '', address: '' }); setEditing(null); load() } catch (e) { setErr(e.message); toastErr(e.message) } }
   return <>
     <h1 className="text-[22px] font-extrabold md:text-[26px]">Customers</h1><p className="mb-6 mt-1 text-sm text-slate-500">Buyers for sales orders.</p>
     {err && <div className={alertErr}>{err}</div>}{ok && <div className={alertOk}>{ok}</div>}

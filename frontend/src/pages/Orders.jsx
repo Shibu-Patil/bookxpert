@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { api, fmt } from '../api/client.js'
 import { alertErr, alertOk, badge, btn, btnGhost, btnSm, card, input, label, muted, statusCls, td, tdR, th, thR } from '../ui.js'
+import { toastOk, toastErr } from '../ui.js'
 
 export default function Orders() {
   const [orders, setOrders] = useState([]); const [customers, setCustomers] = useState([]); const [products, setProducts] = useState([])
@@ -8,7 +9,7 @@ export default function Orders() {
   const [customerId, setCustomerId] = useState(''); const [lines, setLines] = useState([{ product_id: '', quantity: 1 }])
   const [err, setErr] = useState(''); const [ok, setOk] = useState('')
   const load = useCallback(() => {
-    api(`/orders${status ? '?status_filter=' + status : ''}`).then(setOrders).catch(e => setErr(e.message))
+    api(`/orders${status ? '?status_filter=' + status : ''}`).then(setOrders).catch(e => { setErr(e.message); toastErr(e.message) })
   }, [status])
   useEffect(() => { load(); api('/customers').then(setCustomers); api('/products').then(setProducts); api('/dashboard').then(d => setThreshold(d.approval_threshold)).catch(() => {}) }, [load])
   const priceOf = id => Number(products.find(p => p.id === Number(id))?.price || 0)
@@ -18,9 +19,9 @@ export default function Orders() {
       setOk(o.status === 'pending_approval'
         ? `${o.order_no} created and sent to manager for approval (total ${fmt(o.total)} is above ${fmt(threshold)}). Manager has been emailed.`
         : `${o.order_no} confirmed — inventory updated. Total ${fmt(o.total)}.`)
-      setLines([{ product_id: '', quantity: 1 }]); load() } catch (e) { setErr(e.message) } }
+      toastOk(o.status === 'pending_approval' ? `${o.order_no} created — sent to manager for approval` : `${o.order_no} confirmed — inventory updated`); setLines([{ product_id: '', quantity: 1 }]); load() } catch (e) { setErr(e.message); toastErr(e.message) } }
   const cancel = async (id) => { if (!confirm('Cancel this order? Confirmed orders will restock inventory.')) return
-    try { await api(`/orders/${id}/cancel`, { method: 'POST', body: {} }); setOk('Order cancelled.'); load() } catch (e) { setErr(e.message) } }
+    try { await api(`/orders/${id}/cancel`, { method: 'POST', body: {} }); setOk('Order cancelled.'); toastOk('Order cancelled.'); load() } catch (e) { setErr(e.message); toastErr(e.message) } }
   return <>
     <h1 className="text-[22px] font-extrabold md:text-[26px]">Sales Orders</h1>
     <p className="mb-6 mt-1 text-sm text-slate-500">Orders above {fmt(threshold)} go to the manager for approval before stock is deducted.</p>

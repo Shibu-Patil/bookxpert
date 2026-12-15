@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react'
 import { api, fmt } from '../api/client.js'
 import { alertErr, badge, card, muted, statusCls, td, tdR, th, thR } from '../ui.js'
+import { toastOk, toastErr } from '../ui.js'
 
 export default function Dashboard() {
   const [d, setD] = useState(null); const [err, setErr] = useState('')
-  useEffect(() => { api('/dashboard').then(setD).catch(e => setErr(e.message)) }, [])
+  useEffect(() => { api('/dashboard').then(setD).catch(e => { setErr(e.message); toastErr(e.message) }) }, [])
   if (err) return <div className={alertErr}>{err}</div>
   if (!d) return <p className={muted}>Loading dashboard…</p>
   const max = Math.max(1, ...d.orders_by_status.map(s => s.count))

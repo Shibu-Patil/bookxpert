@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react'
 import { api } from '../api/client.js'
 import { alertErr, badge, card, muted, statusCls, td, th } from '../ui.js'
+import { toastOk, toastErr } from '../ui.js'
 
 export default function EmailLogs() {
   const [rows, setRows] = useState([]); const [err, setErr] = useState('')
-  useEffect(() => { api('/email-logs').then(setRows).catch(e => setErr(e.message)) }, [])
+  useEffect(() => { api('/email-logs').then(setRows).catch(e => { setErr(e.message); toastErr(e.message) }) }, [])
   return <>
     <h1 className="text-[22px] font-extrabold md:text-[26px]">Email Logs</h1>
     <p className="mb-6 mt-1 text-sm text-slate-500">Delivery metadata only (never email bodies). Provider is configured on the backend — preview locally, Gmail Apps Script webhook / SMTP when hosted. Pending mail is queued in the DB outbox.</p>

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { api, fmt, isManager } from '../api/client.js'
 import { alertErr, alertOk, badge, btn, btnGhost, btnSm, card, input, label, muted, stockCls, td, tdR, th, thR } from '../ui.js'
+import { toastOk, toastErr } from '../ui.js'
 
 const empty = { sku: '', name: '', description: '', price: '', stock: 0, reorder_level: 5, is_active: true }
 const pageTitle = 'text-[22px] font-extrabold md:text-[26px]'
@@ -9,14 +10,14 @@ const pageSub = 'mb-6 mt-1 text-sm text-slate-500'
 export default function Products() {
   const [rows, setRows] = useState([]); const [q, setQ] = useState(''); const [low, setLow] = useState(false)
   const [form, setForm] = useState(empty); const [editing, setEditing] = useState(null); const [err, setErr] = useState(''); const [ok, setOk] = useState('')
-  const load = useCallback(() => api(`/products?${q ? 'q=' + encodeURIComponent(q) + '&' : ''}${low ? 'low=true' : ''}`).then(setRows).catch(e => setErr(e.message)), [q, low])
+  const load = useCallback(() => api(`/products?${q ? 'q=' + encodeURIComponent(q) + '&' : ''}${low ? 'low=true' : ''}`).then(setRows).catch(e => { setErr(e.message); toastErr(e.message) }), [q, low])
   useEffect(() => { load() }, [load])
   const save = async (e) => { e.preventDefault(); setErr(''); setOk('')
-    try { await api(editing ? `/products/${editing}` : '/products', { method: editing ? 'PUT' : 'POST', body: { ...form, price: Number(form.price), stock: Number(form.stock), reorder_level: Number(form.reorder_level) } }); setOk(editing ? 'Product updated.' : 'Product created.'); setForm(empty); setEditing(null); load() }
-    catch (e) { setErr(e.message) } }
+    try { await api(editing ? `/products/${editing}` : '/products', { method: editing ? 'PUT' : 'POST', body: { ...form, price: Number(form.price), stock: Number(form.stock), reorder_level: Number(form.reorder_level) } }); setOk(editing ? 'Product updated.' : 'Product created.'); toastOk(editing ? 'Product updated.' : 'Product created.'); setForm(empty); setEditing(null); load() }
+    catch (e) { setErr(e.message); toastErr(e.message) } }
   const adjust = async (id) => { const delta = Number(prompt('Stock change (+ restock / − correction):')); if (!delta) return
     const note = prompt('Note (optional):') || ''
-    try { await api(`/products/${id}/adjust-stock`, { method: 'POST', body: { delta, note } }); setOk('Stock adjusted (recorded in inventory ledger).'); load() } catch (e) { setErr(e.message) } }
+    try { await api(`/products/${id}/adjust-stock`, { method: 'POST', body: { delta, note } }); setOk('Stock adjusted (recorded in inventory ledger).'); toastOk('Stock adjusted (recorded in inventory ledger).'); load() } catch (e) { setErr(e.message); toastErr(e.message) } }
   return <>
     <h1 className={pageTitle}>Products &amp; Inventory</h1><p className={pageSub}>Stock changes only through adjustments/sales so every movement stays in the ledger.</p>
     {err && <div className={alertErr}>{err}</div>}{ok && <div className={alertOk}>{ok}</div>}
