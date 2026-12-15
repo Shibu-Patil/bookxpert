@@ -6,14 +6,19 @@ let refreshPromise = null
 
 export const getToken = () => accessToken
 export const getUser = () => JSON.parse(localStorage.getItem('sims_user') || 'null')
-export const setSession = (token, user) => { accessToken = token; if (user) localStorage.setItem('sims_user', JSON.stringify(user)) }
+export const setSession = (token, user) => { accessToken = token; sessionStorage.removeItem('sims_logged_out'); if (user) localStorage.setItem('sims_user', JSON.stringify(user)) }
 export const isManager = () => getUser()?.role === 'manager'
 export const fmt = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })
 
-export function clearSession() {
+// MUST be awaited before navigating away, otherwise the browser aborts the
+// logout request — the refresh cookie survives and boot-time refreshSession()
+// silently logs the user straight back in. The sessionStorage flag is a second
+// guard: App boot skips auto-refresh right after an explicit logout.
+export async function clearSession() {
   accessToken = null
   localStorage.removeItem('sims_user')
-  fetch(BASE + '/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {})
+  sessionStorage.setItem('sims_logged_out', '1')
+  try { await fetch(BASE + '/auth/logout', { method: 'POST', credentials: 'include' }) } catch { /* flag above still prevents auto-login */ }
 }
 
 /** Exchange the httpOnly refresh cookie for a new access token. Returns true on success. */

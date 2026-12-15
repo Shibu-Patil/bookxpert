@@ -38,8 +38,12 @@ export default function App() {
   const [booted, setBooted] = useState(false)
   useEffect(() => {
     const f = () => force(x => x + 1); window.addEventListener('storage', f)
-    // Page reload: access token (memory) is gone — restore it via the refresh cookie.
-    if (!getToken()) refreshSession().finally(() => setBooted(true)); else setBooted(true)
+    // Page reload: access token (memory) is gone — restore it via the refresh cookie,
+    // unless the user just explicitly logged out (then stay on the login screen).
+    if (!getToken() && sessionStorage.getItem('sims_logged_out')) {
+      sessionStorage.removeItem('sims_logged_out'); setBooted(true)
+    } else if (!getToken()) refreshSession().finally(() => setBooted(true))
+    else setBooted(true)
     return () => window.removeEventListener('storage', f)
   }, [])
   if (!booted) return <p className="p-10 text-slate-500">Loading…</p>
@@ -64,7 +68,7 @@ export default function App() {
         ))}
         <div className="ml-auto flex items-center gap-2 whitespace-nowrap p-1 text-xs text-[#93a7c9] md:ml-0 md:mt-auto md:flex-col md:items-start">
           <div className="hidden sm:block md:block">{user.name} · {user.role}</div>
-          <button className={`${btnGhost} ${btnSm}`} onClick={() => { clearSession(); location.href = '/login' }}>Logout</button>
+          <button className={`${btnGhost} ${btnSm}`} onClick={async () => { await clearSession(); location.href = '/login' }}>Logout</button>
         </div>
       </aside>
       <main className="mx-auto w-full max-w-7xl flex-1 p-4 pb-8 md:p-7">
