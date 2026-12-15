@@ -118,7 +118,9 @@ Backend binds `$PORT` (Render-injected, Dockerfile falls back to 8000 locally); 
 - **Email stuck?** `email_logs` rows: `PENDING` (queued/retrying) → after max attempts `FAILED`
   (body kept in DB only) → manager requeues with `POST /api/v1/email-logs/{id}/requeue`, or drains
   manually with `POST /api/v1/email-logs/flush`. Worker claim is an atomic `PENDING→SENDING` update,
-  so N backend instances = no duplicate sends, no Redis needed.
+  so N backend instances = no duplicate sends, no Redis needed. Decision emails go to the order
+  creator **and** (when the customer record has an email) a separate copy to the customer — each
+  copy is its own outbox row with the same retry/backoff/requeue lifecycle.
 - **Backup:** `cd backend && python scripts/backup.py` → timestamped SQL in `backups/` (gitignored;
   contains password hashes — store privately). Restore with `mysql < file.sql` or TiDB import.
 - **Migrations:** new tables auto-create; the few column additions on `email_logs` are applied

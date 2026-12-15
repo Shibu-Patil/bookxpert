@@ -134,6 +134,42 @@ def test_pagination(client, sales):
     assert {p["id"] for p in page1}.isdisjoint({p["id"] for p in page2})
 
 
+def test_customer_gets_decision_email_too(client, sales, manager):
+    # Seeded customer 1 (Acme Booksellers) has orders@acmebooks.com.
+    order = client.post("/api/v1/orders", headers=sales, json={"customer_id": 1, "items": [{"product_id": 1, "quantity": 10}]}).json()
+    client.post(f"/api/v1/orders/{order['id']}/approve", headers=manager, json={})
+    db = SessionLocal()
+    rows = db.query(EmailLog).filter(EmailLog.subject.contains(order["order_no"])).all()
+    by_template = {r.template: r for r in rows}
+    assert by_template["order_approved"].to == "sales@bookexpert.com"          # creator copy
+    cust_row = by_template["order_approved_customer"]                          # customer copy
+    assert cust_row.to == "orders@acmebooks.com" and cust_row.status == "PENDING" and cust_row.body  # queued in DB outbox
+    db.close()
+    client.post("/api/v1/email-logs/flush", headers=manager, json={})          # worker drains (retry machinery)
+    db = SessionLocal()
+    cust_row = db.query(EmailLog).filter_by(template="order_approved_customer").order_by(EmailLog.id.desc()).first()
+    assert cust_row.status == "SENT" and cust_row.body is None
+    db.close()
+    # Reject path notifies the customer too, with the reason.
+    order2 = client.post("/api/v1/orders", headers=sales, json={"customer_id": 1, "items": [{"product_id": 1, "quantity": 5}]}).json()
+    client.post(f"/api/v1/orders/{order2['id']}/reject", headers=manager, json={"reason": "Credit hold"})
+    db = SessionLocal()
+    rej = db.query(EmailLog).filter(EmailLog.template == "order_rejected_customer", EmailLog.subject.contains(order2["order_no"])).first()
+    assert rej and rej.to == "orders@acmebooks.com" and "Credit hold" in rej.body and "Acme" in rej.body
+    db.close()
+
+
+def test_customer_without_email_gets_no_copy(client, sales, manager):
+    cust = client.post("/api/v1/customers", headers=sales, json={"name": "No Email Buyer"}).json()
+    order = client.post("/api/v1/orders", headers=sales, json={"customer_id": cust["id"], "items": [{"product_id": 1, "quantity": 10}]}).json()
+    client.post(f"/api/v1/orders/{order['id']}/approve", headers=manager, json={})
+    db = SessionLocal()
+    rows = db.query(EmailLog).filter(EmailLog.subject.contains(order["order_no"])).all()
+    templates = {r.template for r in rows}
+    assert "order_approved" in templates and "order_approved_customer" not in templates  # no email on record -> skipped
+    db.close()
+
+
 def test_requeue_failed_email(client, sales, manager):
     db = SessionLocal()
     row = EmailLog(to="manager@bookexpert.com", subject="[test] requeue me", body="hello body",

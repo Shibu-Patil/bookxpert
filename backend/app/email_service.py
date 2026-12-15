@@ -128,3 +128,22 @@ def notify_decision(db, order, *, approved: bool, reason=None):
         template = "order_rejected"
     queue_email(db, to=order.creator.email, subject=subject, text=body, template=template,
                 metadata={"order_id": order.id, "order_no": order.order_no})
+    # Customer copy of the decision — a separate outbox row, so it gets the same
+    # DB-driven retry/backoff/requeue lifecycle as every other email. Skipped
+    # when the customer has no email on record, or it equals the creator's.
+    cust = order.customer
+    if cust and cust.email and cust.email.lower() != order.creator.email.lower():
+        if approved:
+            c_subject = f"[Approved] Your order {order.order_no} confirmed"
+            c_body = (f"Hello {cust.name},\n\nYour order {order.order_no} (total {order.total}) "
+                      f"has been APPROVED and confirmed. Inventory has been updated.\n\nItems:\n{_lines(order)}\n")
+            c_template = "order_approved_customer"
+        else:
+            c_subject = f"[Rejected] Your order {order.order_no}"
+            c_body = (f"Hello {cust.name},\n\nYour order {order.order_no} (total {order.total}) "
+                      f"was REJECTED by our sales manager."
+                      + (f"\nReason: {reason}\n" if reason else "\n")
+                      + f"\nItems:\n{_lines(order)}\n")
+            c_template = "order_rejected_customer"
+        queue_email(db, to=cust.email, subject=c_subject, text=c_body, template=c_template,
+                    metadata={"order_id": order.id, "order_no": order.order_no})
